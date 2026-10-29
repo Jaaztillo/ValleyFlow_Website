@@ -1,5 +1,3 @@
-Set-Content -Path README.md -Value '# ValleyFlow 🌊
-
 Open-source real-time flood monitoring platform built for the Rio Grande Valley (RGV), combining solar-powered microcontroller sensor nodes with a Next.js and Google Maps interactive web dashboard.
 
 ## Tech Stack
