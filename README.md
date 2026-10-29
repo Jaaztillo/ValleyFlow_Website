@@ -1,4 +1,4 @@
-Open-source real-time flood monitoring platform built for the Rio Grande Valley (RGV), combining solar-powered microcontroller sensor nodes with a Next.js and Google Maps interactive web dashboard.
+Real-time flood monitoring platform built for the Rio Grande Valley (RGV), combining solar-powered microcontroller sensor nodes with a Next.js and Google Maps interactive web dashboard.
 
 ## Tech Stack
 - **Framework:** Next.js (App Router) + TypeScript
