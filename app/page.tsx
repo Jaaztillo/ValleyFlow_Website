@@ -264,6 +264,8 @@ export default function Home() {
         <div className="max-w-7xl mx-auto space-y-12">
           {/* Header Section with Integrated Logo Component */}
           <header className="relative flex flex-col md:flex-row justify-between items-start md:items-end gap-6 pt-6 pb-8 border-b-4 border-white">
+            
+            {/* Left Side: Title & Logo */}
             <div className="relative z-10">
               {/* Logo Component */}
               <Logo />
@@ -275,26 +277,52 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Brutalist Button */}
-            <Link
-              href="/adopt"
-              className="group relative inline-flex items-center justify-center px-8 py-4 font-black uppercase tracking-widest text-black bg-yellow-400 border-4 border-white transition-all shadow-[8px_8px_0px_#ffffff] hover:translate-x-1 hover:translate-y-1 hover:shadow-[2px_2px_0px_#ffffff]"
-            >
-              Monitor A Drain
-              <svg
-                className="w-5 h-5 ml-3"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
+            {/* Right Side: Action Buttons (Stacked) */}
+            <div className="flex flex-col items-start md:items-end gap-4">
+
+              {/* Monitor Button*/}
+              <Link
+                href="/adopt"
+                className="group relative inline-flex items-center justify-center px-8 py-4 w-full md:w-auto font-black uppercase tracking-widest text-black bg-yellow-400 border-4 border-white transition-all shadow-[8px_8px_0px_#ffffff] hover:translate-x-1 hover:translate-y-1 hover:shadow-[2px_2px_0px_#ffffff]"
               >
-                <path
-                  strokeLinecap="square"
-                  strokeLinejoin="miter"
+                Monitor A Drain
+                <svg
+                  className="w-5 h-5 ml-3"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="square"
+                    strokeLinejoin="miter"
+                    strokeWidth={3}
+                    d="M14 5l7 7m0 0l-7 7m7-7H3"
+                  />
+                </svg>
+              </Link>
+              
+              {/* Donate Button*/}
+              <Link
+                href="/donate"
+                className="group relative inline-flex items-center justify-center px-8 py-4 w-full md:w-auto font-black uppercase tracking-widest text-black bg-green-400 border-4 border-white transition-all shadow-[8px_8px_0px_#ffffff] hover:translate-x-1 hover:translate-y-1 hover:shadow-[2px_2px_0px_#ffffff]"
+              >
+                Donate
+                <svg 
+                  className="w-6 h-6 ml-3" 
+                  fill="none" 
+                  viewBox="0 0 24 24" 
+                  stroke="currentColor" 
                   strokeWidth={3}
-                  d="M14 5l7 7m0 0l-7 7m7-7H3"
-                />
-              </svg>
-            </Link>
+                >
+                  <path 
+                    strokeLinecap="square" 
+                    strokeLinejoin="miter" 
+                    d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" 
+                  />
+                </svg>
+              </Link>
+
+            </div>
           </header>
 
           {/* Main Dashboard Grid */}
