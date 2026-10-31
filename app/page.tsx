@@ -31,8 +31,8 @@ const mapContainerStyle = {
 
 // Location on Center of Edinburg
 const center = {
-  lat: 26.3017,
-  lng: -98.1633,
+  lat: 26.275617742354836, 
+  lng: -98.14544545252508
 };
 
 // Maximalist Retro "Synthwave/Terminal" Map Style
@@ -199,8 +199,8 @@ export default function Home() {
   const activeNodeData: NodeData = {
     id: "NODE-01",
     locationName: "Edinburg, TX (Curb Inlet Sector 1)",
-    lat: 26.3017,
-    lng: -98.1633,
+    lat: 26.275610527146238,
+    lng: -98.14544277031621,
     waterLevel: "0.42 m / NOMINAL (Dry Drain)",
     hardware: "ESP32C3 + JSN-SR04T Ultrasonic Sensor",
     status: "ONLINE / SOLAR POWERED",
@@ -361,9 +361,11 @@ export default function Home() {
                       lng: activeNodeData.lng,
                     }}
                     mapPaneName={OverlayView.OVERLAY_MOUSE_TARGET}
-                    getPixelPositionOffset={(width, height) => ({
-                      x: -width / 2,
-                      y: -height / 2,
+                    
+                    // Hardcode to -16 since your button is strictly 32x32
+                    getPixelPositionOffset={() => ({
+                      x: -16, 
+                      y: -16,
                     })}
                   >
                     <button
