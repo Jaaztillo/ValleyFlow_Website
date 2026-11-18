@@ -1,6 +1,6 @@
 "use client"; // This tells Next.js this is an interactive browser component
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef } from "react";
 
 import {
   GoogleMap,
@@ -31,8 +31,8 @@ const mapContainerStyle = {
 
 // Location on Center of Edinburg
 const center = {
-  lat: 26.275617742354836, 
-  lng: -98.14544545252508
+  lat: 26.275617742354836,
+  lng: -98.14544545252508,
 };
 
 // Maximalist Retro "Synthwave/Terminal" Map Style
@@ -78,7 +78,7 @@ export default function Home() {
   });
 
   // Node and telemetry state
-  const [selectedNode, setSelectedNode] = useState<NodeData | null>(null);
+  const [isNodeOpen, setIsNodeOpen] = useState<boolean>(false);
   const [currentTimestamp, setCurrentTimestamp] = useState<string>("");
 
   // Interactive node animation states
@@ -91,8 +91,49 @@ export default function Home() {
   const [isVisionInView, setIsVisionInView] = useState<boolean>(false);
   const visionRef = useRef<HTMLDivElement | null>(null);
 
-  const mapRef = useRef<google.maps.Map | null>(null);
-  
+  const FLOOD_THRESHOLD_CM = 40.0; // Alert triggers if water rises within 40 cm of sensor
+
+  const [liveData, setLiveData] = useState<{
+    distanceCm: number | null;
+    valid: boolean;
+    online: boolean;
+    rssi: number | null;
+  }>({
+    distanceCm: null,
+    valid: false,
+    online: false,
+    rssi: null,
+  });
+
+  useEffect(() => {
+    const fetchTelemetry = async () => {
+      try {
+        const res = await fetch("/api/telemetry", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        setLiveData({
+          distanceCm: data.distanceCm,
+          valid: data.valid,
+          online: data.online,
+          rssi: data.rssi,
+        });
+      } catch (err) {
+        console.error("Telemetry poll failed:", err);
+      }
+    };
+
+    fetchTelemetry();
+    const poll = setInterval(fetchTelemetry, 2000);
+    return () => clearInterval(poll);
+  }, []);
+
+  // Determine flood alert state
+  const isFloodAlert =
+    liveData.online &&
+    liveData.valid &&
+    liveData.distanceCm !== null &&
+    liveData.distanceCm <= FLOOD_THRESHOLD_CM;
+
   useEffect(() => {
     // Force map remount when returning via Next.js router
     setMapReady(false);
@@ -196,20 +237,29 @@ export default function Home() {
     }, 250);
   };
 
+  // Dynamic node telemetry object updated from live polling
   const activeNodeData: NodeData = {
     id: "NODE-01",
     locationName: "Edinburg, TX (Curb Inlet Sector 1)",
     lat: 26.275610527146238,
     lng: -98.14544277031621,
-    waterLevel: "0.42 m / NOMINAL (Dry Drain)",
+    waterLevel: !liveData.online
+      ? "OFFLINE // NO SIGNAL"
+      : !liveData.valid || liveData.distanceCm === null
+      ? "OUT OF RANGE / NO ECHO"
+      : `${(liveData.distanceCm / 100).toFixed(2)} m (${liveData.distanceCm.toFixed(1)} cm) // ${
+          isFloodAlert ? "FLOOD WARNING" : "NOMINAL"
+        }`,
     hardware: "ESP32C3 + JSN-SR04T Ultrasonic Sensor",
-    status: "ONLINE / SOLAR POWERED",
+    status: liveData.online
+      ? `ONLINE (${liveData.rssi ?? "--"} dBm)`
+      : "OFFLINE / AWAITING PACKET",
   };
 
-  // Toggle telemetry and replay the spring animation on every click
+  // Toggle telemetry popup and replay the spring animation on every click
   const handleNodeClick = () => {
     setNodeClickAnimationKey((prev) => prev + 1);
-    setSelectedNode((prev) => (prev ? null : activeNodeData));
+    setIsNodeOpen((prev) => !prev);
   };
 
   return (
@@ -264,10 +314,8 @@ export default function Home() {
         <div className="max-w-7xl mx-auto space-y-12">
           {/* Header Section with Integrated Logo Component */}
           <header className="relative flex flex-col xl:flex-row justify-between items-start xl:items-end gap-6 pt-6 pb-8 border-b-4 border-white">
-            
             {/* Left Side: Title & Logo */}
             <div className="relative z-10">
-              {/* Logo Component */}
               <Logo />
 
               <div className="mt-4 inline-block bg-black border-2 border-cyan-400 px-4 py-2 shadow-[4px_4px_0px_#06b6d4]">
@@ -279,7 +327,6 @@ export default function Home() {
 
             {/* Right Side: Action Buttons (Stacked Layout) */}
             <div className="flex flex-col items-stretch md:items-end gap-4 w-full xl:w-auto">
-
               {/* TOP: Monitor Button */}
               <Link
                 href="/adopt"
@@ -309,43 +356,42 @@ export default function Home() {
                   className="flex-1 group relative inline-flex items-center justify-center px-6 py-4 font-black uppercase tracking-widest text-black bg-cyan-400 border-4 border-white transition-all shadow-[6px_6px_0px_#ffffff] hover:translate-x-1 hover:translate-y-1 hover:shadow-[2px_2px_0px_#ffffff]"
                 >
                   Inventory
-                  <svg 
-                    className="w-5 h-5 ml-3" 
-                    fill="none" 
-                    viewBox="0 0 24 24" 
-                    stroke="currentColor" 
+                  <svg
+                    className="w-5 h-5 ml-3"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
                     strokeWidth={3}
                   >
-                    <path 
-                      strokeLinecap="square" 
-                      strokeLinejoin="miter" 
-                      d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" 
+                    <path
+                      strokeLinecap="square"
+                      strokeLinejoin="miter"
+                      d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"
                     />
                   </svg>
                 </Link>
-                
+
                 {/* Donate Button */}
                 <Link
                   href="/donate"
                   className="flex-1 group relative inline-flex items-center justify-center px-6 py-4 font-black uppercase tracking-widest text-black bg-green-400 border-4 border-white transition-all shadow-[6px_6px_0px_#ffffff] hover:translate-x-1 hover:translate-y-1 hover:shadow-[2px_2px_0px_#ffffff]"
                 >
                   Donate
-                  <svg 
-                    className="w-6 h-6 ml-3" 
-                    fill="none" 
-                    viewBox="0 0 24 24" 
-                    stroke="currentColor" 
+                  <svg
+                    className="w-6 h-6 ml-3"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
                     strokeWidth={3}
                   >
-                    <path 
-                      strokeLinecap="square" 
-                      strokeLinejoin="miter" 
-                      d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" 
+                    <path
+                      strokeLinecap="square"
+                      strokeLinejoin="miter"
+                      d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
                     />
                   </svg>
                 </Link>
               </div>
-
             </div>
           </header>
 
@@ -385,10 +431,8 @@ export default function Home() {
                       lng: activeNodeData.lng,
                     }}
                     mapPaneName={OverlayView.OVERLAY_MOUSE_TARGET}
-                    
-                    // Hardcode to -16 since your button is strictly 32x32
                     getPixelPositionOffset={() => ({
-                      x: -16, 
+                      x: -16,
                       y: -16,
                     })}
                   >
@@ -417,12 +461,12 @@ export default function Home() {
                         style={{
                           width: "16px",
                           height: "16px",
-                          backgroundColor: selectedNode
+                          backgroundColor: isNodeOpen
                             ? "#ec4899"
                             : "#fde047",
                           border: "2px solid #000000",
                           boxSizing: "border-box",
-                          boxShadow: selectedNode
+                          boxShadow: isNodeOpen
                             ? "0 0 12px rgba(236, 72, 153, 0.8)"
                             : "0 0 10px rgba(253, 224, 71, 0.55)",
                           transition:
@@ -444,13 +488,13 @@ export default function Home() {
                   </OverlayView>
 
                   {/* Telemetry InfoWindow displayed when the node is clicked */}
-                  {selectedNode && (
+                  {isNodeOpen && (
                     <InfoWindow
                       position={{
-                        lat: selectedNode.lat,
-                        lng: selectedNode.lng,
+                        lat: activeNodeData.lat,
+                        lng: activeNodeData.lng,
                       }}
-                      onCloseClick={() => setSelectedNode(null)}
+                      onCloseClick={() => setIsNodeOpen(false)}
                     >
                       <div className="bg-black border-4 border-yellow-400 p-4 font-mono text-xs max-w-xs shadow-[6px_6px_0px_#fde047] text-white">
                         <div className="flex justify-between items-center border-b-2 border-yellow-400 pb-2 mb-3">
@@ -459,7 +503,7 @@ export default function Home() {
                           </span>
 
                           <button
-                            onClick={() => setSelectedNode(null)}
+                            onClick={() => setIsNodeOpen(false)}
                             className="text-yellow-400 hover:text-white font-bold px-1"
                           >
                             [X]
@@ -472,7 +516,7 @@ export default function Home() {
                               Sector Location:
                             </p>
                             <p className="text-xs font-bold text-white">
-                              {selectedNode.locationName}
+                              {activeNodeData.locationName}
                             </p>
                           </div>
 
@@ -481,7 +525,7 @@ export default function Home() {
                               Water Level Distance:
                             </p>
                             <p className="text-sm font-bold text-cyan-400 bg-zinc-900 p-2 border border-cyan-400 mt-1">
-                              {selectedNode.waterLevel}
+                              {activeNodeData.waterLevel}
                             </p>
                           </div>
 
@@ -495,7 +539,7 @@ export default function Home() {
                           </div>
 
                           <button
-                            onClick={() => handleExportPDF(selectedNode)}
+                            onClick={() => handleExportPDF(activeNodeData)}
                             className="w-full mt-2 py-2 px-2 bg-cyan-400 hover:bg-cyan-300 text-black font-black uppercase tracking-wider border-2 border-black shadow-[3px_3px_0px_#ffffff] transition-all hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[1px_1px_0px_#ffffff]"
                           >
                             Save Report (PDF)
@@ -528,7 +572,9 @@ export default function Home() {
                     <p className="text-xs text-gray-400 font-mono uppercase tracking-widest mb-1">
                       Active Nodes
                     </p>
-                    <p className="text-5xl font-black text-green-400">01</p>
+                    <p className="text-5xl font-black text-green-400">
+                      {liveData.online ? "01" : "00"}
+                    </p>
                   </div>
 
                   <div className="text-right">
@@ -542,7 +588,9 @@ export default function Home() {
                   <span>
                     Signal: <span className="text-white">Active Telemetry</span>
                   </span>
-                  <span className="text-green-400">Online</span>
+                  <span className="text-green-400">
+                    {liveData.online ? "Online" : "Offline"}
+                  </span>
                 </div>
               </div>
 
@@ -558,10 +606,26 @@ export default function Home() {
                   </h2>
                 </div>
 
-                <div className="h-full flex items-center justify-center p-4 bg-zinc-900 border-2 border-pink-500 text-pink-400 font-mono text-sm uppercase text-center leading-relaxed">
-                  All systems nominal. <br />
-                  <br />
-                  No active flash flood warnings in sector.
+                <div
+                  className={`h-full flex items-center justify-center p-4 border-2 font-mono text-sm uppercase text-center leading-relaxed ${
+                    isFloodAlert
+                      ? "bg-pink-500 border-white text-black font-black animate-pulse"
+                      : "bg-zinc-900 border-pink-500 text-pink-400"
+                  }`}
+                >
+                  {isFloodAlert ? (
+                    <>
+                      WARNING: HIGH WATER DETECTED AT NODE-01! <br />
+                      <br />
+                      CLEARANCE: {liveData.distanceCm?.toFixed(1)} CM
+                    </>
+                  ) : (
+                    <>
+                      All systems nominal. <br />
+                      <br />
+                      No active flash flood warnings in sector.
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -601,18 +665,18 @@ export default function Home() {
                   : "SCROLL_TO_UNLOCK"}
               </span>
             </div>
-            
+
             <div className="max-w-4xl mx-auto pt-6">
               <h2 className="text-4xl md:text-5xl font-black uppercase text-white mb-10 border-b-4 border-white pb-4 flex items-center justify-between">
                 <span>The Vision Behind ValleyFlow</span>
-                
+
                 {isVisionInView && (
                   <span className="text-pink-500 font-mono text-sm font-bold uppercase animate-pulse hidden md:inline">
                     [LIVE_READ]
                   </span>
                 )}
               </h2>
-              
+
               <blockquote
                 className={`text-2xl font-bold bg-cyan-400 text-black p-6 mb-12 uppercase leading-tight border-4 border-black transition-all duration-500 ${
                   isVisionInView
@@ -622,7 +686,7 @@ export default function Home() {
               >
                 "We are hosts for ideas to live and prosper in our world."
               </blockquote>
-              
+
               <div className="space-y-8 text-white text-lg font-medium leading-relaxed">
                 <p>
                   In the Rio Grande Valley (RGV), our flat, low-lying river delta
@@ -665,7 +729,7 @@ export default function Home() {
                     open-source datasets for urban planning.
                   </p>
                 </div>
-                
+
                 <p>
                   I am a mosaic shaped not just by this community, but by every
                   place I have called home. I've seen eyes clouded with fear,
@@ -684,7 +748,7 @@ export default function Home() {
                   the ball rolling so our community can prosper.
                 </p>
               </div>
-              
+
               <div className="mt-16 pt-8 border-t-4 border-dashed border-gray-600">
                 <a
                   href="https://github.com/Jaaztillo"
@@ -707,9 +771,7 @@ export default function Home() {
                     </svg>
                   </div>
 
-                  <span>
-                    [ Initializing Open-Source Link... GitHub ]
-                  </span>
+                  <span>[ Initializing Open-Source Link... GitHub ]</span>
                 </a>
               </div>
             </div>
