@@ -1,253 +1,212 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse, connection } from "next/server";
+import { FieldValue } from "firebase-admin/firestore";
+import { getAdminDb } from "@/app/lib/firebaseAdmin";
 
-// ============================================================================
-// 1. TYPES & TIMEOUT CONFIG
-// ============================================================================
-export interface StoredNodeTelemetry {
-  id: string;
-  nodeId: string;
-  distanceCm: number | null;
-  valid: boolean;
-  rssi: number | null;
-  snr: number | null;
-  wakeCount: number | null;
-  gatewayId: string | null;
-  sleepSec: number | null;
-  lastSeenMs: number;
-  lastSeen: string | null;
-  // Optional metadata if dynamically registered by a new node
-  lat?: number;
-  lng?: number;
-  locationName?: string;
-  hardware?: string;
-}
+// V2.1 dry sleep is 30 min; mark offline if no packet arrives within 35 min
+const ONLINE_WINDOW_MS = 35 * 60 * 1000;
+const DEFAULT_DRAIN_DEPTH_CM = 200; // 2.0 m baseline
 
-// V2.1 nodes sleep 30 min when dry (1800s) and 2 min during storms (120s).
-// Default 45-min grace window prevents false OFFLINE flags between dry wakes.
-const DEFAULT_OFFLINE_TIMEOUT_MS = 45 * 60 * 1000;
-const MIN_OFFLINE_TIMEOUT_MS = 15 * 1000;
-
-// Seed your 2-node pilot so GET always returns both slots cleanly
-const INITIAL_NODE_IDS = ["NODE-01", "NODE-02"];
-
-// Persist across Next.js dev HMR reloads (swap to Firestore for Vercel production)
-declare global {
-  // eslint-disable-next-line no-var
-  var __valleyflowNodeStore: Map<string, StoredNodeTelemetry> | undefined;
-}
-
-function getNodeStore(): Map<string, StoredNodeTelemetry> {
-  if (!globalThis.__valleyflowNodeStore) {
-    const store = new Map<string, StoredNodeTelemetry>();
-    for (const id of INITIAL_NODE_IDS) {
-      store.set(id, {
-        id,
-        nodeId: id,
-        distanceCm: null,
-        valid: false,
-        rssi: null,
-        snr: null,
-        wakeCount: null,
-        gatewayId: null,
-        sleepSec: null,
-        lastSeenMs: 0,
-        lastSeen: null,
-      });
-    }
-    globalThis.__valleyflowNodeStore = store;
-  }
-  return globalThis.__valleyflowNodeStore;
+function normalizeNodeId(raw: unknown): string {
+  const clean = String(raw ?? "")
+    .trim()
+    .toUpperCase();
+  if (/^\d+$/.test(clean)) return `NODE-${clean.padStart(2, "0")}`;
+  return clean.replace(/[^A-Z0-9_-]/g, "");
 }
 
 function toFiniteNumber(val: unknown): number | null {
-  if (typeof val === "number" && Number.isFinite(val)) return val;
-  if (typeof val === "string" && val.trim() !== "") {
-    const parsed = Number(val);
-    if (Number.isFinite(parsed)) return parsed;
-  }
-  return null;
+  if (val === null || val === undefined || val === "") return null;
+  const n = Number(val);
+  return Number.isFinite(n) ? n : null;
 }
 
-function normalizeNodeId(raw: unknown): string {
-  const cleaned = String(raw || "NODE-01")
-    .trim()
-    .toUpperCase();
-  return cleaned || "NODE-01";
-}
-
-function isRecordOnline(record: StoredNodeTelemetry, nowMs: number): boolean {
-  if (record.lastSeenMs <= 0) return false;
-  const timeoutMs =
-    record.sleepSec !== null && record.sleepSec > 0
-      ? Math.max(MIN_OFFLINE_TIMEOUT_MS, record.sleepSec * 2.5 * 1000)
-      : DEFAULT_OFFLINE_TIMEOUT_MS;
-  return nowMs - record.lastSeenMs < timeoutMs;
-}
-
-function upsertNodePacket(
-  raw: Record<string, unknown>,
-  store: Map<string, StoredNodeTelemetry>,
-  nowMs: number
-): StoredNodeTelemetry {
-  const id = normalizeNodeId(raw.node_id ?? raw.nodeId ?? raw.device_id ?? raw.id);
-  const existing = store.get(id);
-
-  const distanceCm = toFiniteNumber(raw.distance_cm ?? raw.distanceCm);
-  const rssi = toFiniteNumber(raw.rssi);
-  const snr = toFiniteNumber(raw.snr);
-  const wakeCount = toFiniteNumber(raw.wake_count ?? raw.wakeCount);
-  const sleepSec = toFiniteNumber(raw.sleep_sec ?? raw.sleepSec);
-  const lat = toFiniteNumber(raw.lat);
-  const lng = toFiniteNumber(raw.lng);
-
-  const gatewayRaw = raw.gateway_id ?? raw.gatewayId;
-  const gatewayId =
-    typeof gatewayRaw === "string" && gatewayRaw.trim()
-      ? gatewayRaw.trim()
-      : existing?.gatewayId ?? null;
-
-  const locationRaw = raw.location_name ?? raw.locationName;
-  const locationName =
-    typeof locationRaw === "string" && locationRaw.trim()
-      ? locationRaw.trim()
-      : existing?.locationName;
-
-  const hardwareRaw = raw.hardware;
-  const hardware =
-    typeof hardwareRaw === "string" && hardwareRaw.trim()
-      ? hardwareRaw.trim()
-      : existing?.hardware;
-
-  // If valid isn't explicitly passed, treat any positive distance reading as valid
-  const valid =
-    typeof raw.valid === "boolean"
-      ? raw.valid
-      : distanceCm !== null && distanceCm > 0;
-
-  const updated: StoredNodeTelemetry = {
-    id,
-    nodeId: id,
-    distanceCm,
-    valid,
-    rssi,
-    snr: snr ?? existing?.snr ?? null,
-    wakeCount: wakeCount ?? existing?.wakeCount ?? null,
-    gatewayId,
-    sleepSec: sleepSec ?? existing?.sleepSec ?? null,
-    lastSeenMs: nowMs,
-    lastSeen: new Date(nowMs).toISOString(),
-    ...(lat !== null ? { lat } : existing?.lat !== undefined ? { lat: existing.lat } : {}),
-    ...(lng !== null ? { lng } : existing?.lng !== undefined ? { lng: existing.lng } : {}),
-    ...(locationName ? { locationName } : {}),
-    ...(hardware ? { hardware } : {}),
-  };
-
-  store.set(id, updated);
-  return updated;
+function classifyStatus(distanceCm: number | null): "NOMINAL" | "WARNING" | "FLOODED" {
+  if (distanceCm === null) return "NOMINAL";
+  if (distanceCm <= 40) return "FLOODED";
+  if (distanceCm <= 80) return "WARNING";
+  return "NOMINAL";
 }
 
 // ============================================================================
-// 2. POST /api/telemetry  (Single packet from Gateway OR batch { nodes: [...] })
+// GET /api/telemetry — Returns all persisted nodes from Firestore
 // ============================================================================
-export async function POST(request: Request) {
+export async function GET() {
+  // Opt out of Next.js 16 Cache Components build-time prerendering (must stay outside try/catch)
+  await connection();
+
   try {
-    const body = await request.json();
-    if (!body || typeof body !== "object") {
-      return NextResponse.json(
-        { ok: false, error: "Payload must be a JSON object" },
-        { status: 400 }
-      );
-    }
+    const db = getAdminDb();
+    const snapshot = await db.collection("nodes").get();
+    const now = Date.now();
 
-    const store = getNodeStore();
-    const nowMs = Date.now();
-    const updatedNodes: StoredNodeTelemetry[] = [];
+    const nodes = snapshot.docs
+      .map((doc) => {
+        const data = doc.data();
+        const lastSeenMs =
+          typeof data.lastSeenMs === "number"
+            ? data.lastSeenMs
+            : data.lastSeen?.toMillis?.() ?? null;
 
-    if (Array.isArray((body as Record<string, unknown>).nodes)) {
-      for (const item of (body as Record<string, unknown>).nodes as unknown[]) {
-        if (item && typeof item === "object") {
-          updatedNodes.push(
-            upsertNodePacket(item as Record<string, unknown>, store, nowMs)
-          );
-        }
+        const isOnline =
+          lastSeenMs !== null &&
+          now - lastSeenMs <= ONLINE_WINDOW_MS &&
+          data.valid !== false;
+
+        return {
+          id: doc.id,
+          nodeId: doc.id,
+          shortName: data.shortName ?? doc.id,
+          locationName: data.locationName ?? `Edinburg, TX (${doc.id})`,
+          lat: data.lat ?? null,
+          lng: data.lng ?? null,
+          drainDepthCm: data.drainDepthCm ?? DEFAULT_DRAIN_DEPTH_CM,
+          distanceCm: data.distanceCm ?? null,
+          waterRiseMeters: data.waterRiseMeters ?? null,
+          status: data.status ?? "NOMINAL",
+          valid: data.valid ?? true,
+          online: isOnline,
+          rssi: data.rssi ?? null,
+          snr: data.snr ?? null,
+          wakeCount: data.wakeCount ?? null,
+          gatewayId: data.gatewayId ?? null,
+          lastSeen: lastSeenMs ? new Date(lastSeenMs).toISOString() : null,
+        };
+      })
+      .sort((a, b) => a.id.localeCompare(b.id));
+
+    return NextResponse.json(
+      { ok: true, updatedAt: new Date(now).toISOString(), nodes },
+      {
+        status: 200,
+        headers: {
+          // Protects Firebase Spark 50k reads/day limit across all open web & mobile clients
+          "Cache-Control": "public, s-maxage=10, stale-while-revalidate=20",
+        },
       }
-    } else {
-      updatedNodes.push(
-        upsertNodePacket(body as Record<string, unknown>, store, nowMs)
-      );
+    );
+  } catch (error) {
+    console.error("GET /api/telemetry error:", error);
+    return NextResponse.json(
+      { ok: false, error: "Failed to load telemetry from Firestore." },
+      { status: 500 }
+    );
+  }
+}
+
+// ============================================================================
+// POST /api/telemetry — Ingests V2.1 LoRa gateway packet & writes to Firestore
+// ============================================================================
+export async function POST(req: NextRequest) {
+  try {
+    // Optional gateway auth check (only enforced if TELEMETRY_API_KEY is set)
+    const expectedKey = process.env.TELEMETRY_API_KEY;
+    if (expectedKey) {
+      const providedKey =
+        req.headers.get("x-api-key") || req.nextUrl.searchParams.get("key");
+      if (providedKey !== expectedKey) {
+        return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+      }
     }
 
-    if (updatedNodes.length === 0) {
+    const body = await req.json();
+    const nodeId = normalizeNodeId(body.nodeId ?? body.id);
+    if (!nodeId) {
       return NextResponse.json(
-        { ok: false, error: "No valid node telemetry records found" },
+        { ok: false, error: "Missing required field: nodeId" },
         { status: 400 }
       );
     }
+
+    const distanceCm = toFiniteNumber(body.distanceCm ?? body.distance_cm);
+    const rssi = toFiniteNumber(body.rssi);
+    const snr = toFiniteNumber(body.snr);
+    const wakeCount = toFiniteNumber(body.wakeCount ?? body.wake_count);
+    const valid =
+      body.valid !== false &&
+      distanceCm !== null &&
+      distanceCm >= 3 &&
+      distanceCm <= 450;
+
+    const db = getAdminDb();
+    const nodeRef = db.collection("nodes").doc(nodeId);
+    const existingSnap = await nodeRef.get();
+    const existingData = existingSnap.exists ? existingSnap.data() : {};
+
+    const drainDepthCm =
+      toFiniteNumber(body.drainDepthCm) ??
+      toFiniteNumber(existingData?.drainDepthCm) ??
+      DEFAULT_DRAIN_DEPTH_CM;
+
+    const waterRiseMeters =
+      valid && distanceCm !== null
+        ? Number(
+            Math.max(0, Math.min(drainDepthCm, drainDepthCm - distanceCm) / 100).toFixed(2)
+          )
+        : null;
+
+    const status = valid ? classifyStatus(distanceCm) : existingData?.status ?? "NOMINAL";
+    const nowMs = Date.now();
+
+    const updateDoc: Record<string, unknown> = {
+      nodeId,
+      gatewayId: body.gatewayId ?? existingData?.gatewayId ?? "GATE-01",
+      distanceCm: valid ? distanceCm : null,
+      waterRiseMeters,
+      drainDepthCm,
+      status,
+      valid,
+      rssi,
+      snr,
+      wakeCount,
+      lastSeenMs: nowMs,
+      lastSeen: FieldValue.serverTimestamp(),
+    };
+
+    // Only overwrite static location metadata if explicitly supplied
+    if (typeof body.locationName === "string") updateDoc.locationName = body.locationName;
+    if (typeof body.shortName === "string") updateDoc.shortName = body.shortName;
+    const lat = toFiniteNumber(body.lat);
+    const lng = toFiniteNumber(body.lng);
+    if (lat !== null) updateDoc.lat = lat;
+    if (lng !== null) updateDoc.lng = lng;
+
+    // Save latest node state + append time-series reading in parallel
+    const writes: Promise<unknown>[] = [nodeRef.set(updateDoc, { merge: true })];
+
+    if (valid) {
+      writes.push(
+        nodeRef.collection("readings").add({
+          distanceCm,
+          waterRiseMeters,
+          status,
+          rssi,
+          snr,
+          wakeCount,
+          gatewayId: updateDoc.gatewayId,
+          timestampMs: nowMs,
+          timestamp: FieldValue.serverTimestamp(),
+        })
+      );
+    }
+
+    await Promise.all(writes);
 
     return NextResponse.json(
       {
         ok: true,
-        updatedCount: updatedNodes.length,
-        telemetry: updatedNodes.length === 1 ? updatedNodes[0] : updatedNodes,
+        nodeId,
+        status,
+        distanceCm: valid ? distanceCm : null,
+        waterRiseMeters,
+        lastSeen: new Date(nowMs).toISOString(),
       },
-      { headers: { "Cache-Control": "no-store" } }
+      { status: 200 }
     );
-  } catch {
+  } catch (error) {
+    console.error("POST /api/telemetry error:", error);
     return NextResponse.json(
-      { ok: false, error: "Invalid JSON payload" },
-      { status: 400 }
+      { ok: false, error: "Failed to store telemetry in Firestore." },
+      { status: 500 }
     );
   }
-}
-
-// ============================================================================
-// 3. GET /api/telemetry  (Returns all nodes + legacy top-level NODE-01 fields)
-// ============================================================================
-export async function GET(request: Request) {
-  const store = getNodeStore();
-  const nowMs = Date.now();
-  const { searchParams } = new URL(request.url);
-  const requestedId = searchParams.get("nodeId")?.trim().toUpperCase();
-
-  const nodes = Array.from(store.values())
-    .sort((a, b) => a.id.localeCompare(b.id))
-    .map((record) => ({
-      ...record,
-      online: isRecordOnline(record, nowMs),
-    }));
-
-  // Optional single-node query: GET /api/telemetry?nodeId=NODE-02
-  if (requestedId) {
-    const match = nodes.find((n) => n.id === requestedId);
-    if (!match) {
-      return NextResponse.json(
-        { ok: false, error: `Unknown nodeId: ${requestedId}` },
-        { status: 404 }
-      );
-    }
-    return NextResponse.json(match, {
-      headers: { "Cache-Control": "no-store" },
-    });
-  }
-
-  const primary = nodes.find((n) => n.id === "NODE-01") ?? nodes[0];
-  const onlineCount = nodes.filter((n) => n.online).length;
-
-  return NextResponse.json(
-    {
-      ok: true,
-      updatedAt: new Date(nowMs).toISOString(),
-      onlineCount,
-      totalNodes: nodes.length,
-      nodes,
-      // Legacy top-level fields kept for backward compatibility
-      nodeId: primary?.nodeId ?? "NODE-01",
-      distanceCm: primary?.distanceCm ?? null,
-      valid: primary?.valid ?? false,
-      rssi: primary?.rssi ?? null,
-      online: primary?.online ?? false,
-      lastSeen: primary?.lastSeen ?? null,
-    },
-    { headers: { "Cache-Control": "no-store" } }
-  );
 }

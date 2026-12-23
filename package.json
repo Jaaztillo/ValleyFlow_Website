@@ -12,6 +12,7 @@
     "@react-google-maps/api": "^2.20.8",
     "@stripe/stripe-js": "^10.2.0",
     "firebase": "^13.1.0",
+    "firebase-admin": "^14.7.0",
     "mapbox-gl": "^3.33.0",
     "next": "16.4.3",
     "react": "19.3.0",
