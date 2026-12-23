@@ -78,8 +78,8 @@ export default function MonitorNeighborhood() {
     : "bg-[#F6F7F9] border-[#D5D9E0]";
 
   const inputClasses = isDark
-    ? "w-full border-2 border-[#334155] bg-[#1E2532] px-4 py-3 text-sm font-semibold text-[#F8FAFC] placeholder-[#64748B] transition-all focus:border-[#FFE033] focus:bg-[#0E1117] focus:outline-none focus:shadow-[3px_3px_0px_#FFE033] disabled:cursor-not-allowed disabled:opacity-60"
-    : "w-full border-2 border-[#12151C] bg-[#F6F7F9] px-4 py-3 text-sm font-semibold text-[#12151C] placeholder-[#64748B] transition-all focus:border-[#12151C] focus:bg-white focus:outline-none focus:shadow-[3px_3px_0px_#22A8F0] disabled:cursor-not-allowed disabled:opacity-60";
+    ? "w-full border-2 border-[#334155] bg-[#1E2532] px-4 py-3 text-base md:text-sm font-semibold text-[#F8FAFC] placeholder-[#64748B] transition-all focus:border-[#FFE033] focus:bg-[#0E1117] focus:outline-none focus:shadow-[3px_3px_0px_#FFE033] disabled:cursor-not-allowed disabled:opacity-60"
+    : "w-full border-2 border-[#12151C] bg-[#F6F7F9] px-4 py-3 text-base md:text-sm font-semibold text-[#12151C] placeholder-[#64748B] transition-all focus:border-[#12151C] focus:bg-white focus:outline-none focus:shadow-[3px_3px_0px_#22A8F0] disabled:cursor-not-allowed disabled:opacity-60";
 
   const mutedText = isDark ? "text-[#94A3B8]" : "text-[#525B6B]";
   const headerBar = isDark ? "bg-[#090B10]" : "bg-[#12151C]";
