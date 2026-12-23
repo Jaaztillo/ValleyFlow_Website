@@ -1,0 +1,13 @@
+{
+	"folders": [
+		{
+			"name": "ValleyFlow",
+			"path": "../.."
+		},
+		{
+			"name": "SensorNode",
+			"path": "../../../../Documents/PlatformIO/Projects/SensorNode"
+		}
+	],
+	"settings": {}
+}
