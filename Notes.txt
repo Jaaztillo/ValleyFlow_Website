@@ -1,0 +1,6 @@
+In-memory vs. persistent telemetry:
+    - If /api/telemetry stores node state only in memory on a serverless host, instances can reset or diverge across cold starts. 
+    If you want multi-device reliability in production, persist telemetry in Firestore (or another database) and have /api/telemetry read/write there.
+    
+    - Stripe & Formspree origins: Make sure your Stripe checkout success/cancel URLs use your production HTTPS domain, 
+    and verify your Formspree form (mwllbjry) accepts submissions from your live domain.
