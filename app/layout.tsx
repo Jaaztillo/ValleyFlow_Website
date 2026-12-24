@@ -15,8 +15,32 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ValleyFlow",
-  description: "ValleyFlow is a community driven movement to help stop flooding the RGV",
+  metadataBase: new URL("https://valleyflow-rgv.vercel.app"),
+  title: "ValleyFlow — Real-Time Flood Alerts & Live Data for RGV Streets",
+  description:
+    "Open-source storm drain flood sensors providing real-time water levels and street-level flood alerts across the Rio Grande Valley.",
+  openGraph: {
+    title: "ValleyFlow — Real-Time Flood Alerts & Live Data for RGV Streets",
+    description:
+      "Open-source storm drain flood sensors providing real-time water levels and street-level flood alerts across the Rio Grande Valley.",
+    siteName: "ValleyFlow",
+    images: [
+      {
+        url: "/valleyflow-cover.jpg",
+        width: 1200,
+        height: 630,
+        alt: "ValleyFlow — Real-Time Flood Alerts & Live Data for RGV Streets",
+      },
+    ],
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "ValleyFlow — Real-Time Flood Alerts & Live Data for RGV Streets",
+    description:
+      "Open-source storm drain flood sensors providing real-time water levels and street-level flood alerts across the Rio Grande Valley.",
+    images: ["/valleyflow-cover.jpg"],
+  },
 };
 
 export const viewport: Viewport = {
