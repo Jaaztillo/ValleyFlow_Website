@@ -26,20 +26,20 @@ export const metadata: Metadata = {
     siteName: "ValleyFlow",
     images: [
       {
-        url: "/valleyflow-cover.jpg",
-        width: 1200,
-        height: 630,
-        alt: "ValleyFlow — Real-Time Flood Alerts & Live Data for RGV Streets",
+        url: "/vf-icon.png",
+        width: 512,
+        height: 512,
+        alt: "ValleyFlow VF icon",
       },
     ],
     type: "website",
   },
   twitter: {
-    card: "summary_large_image",
+    card: "summary",
     title: "ValleyFlow — Real-Time Flood Alerts & Live Data for RGV Streets",
     description:
       "Open-source storm drain flood sensors providing real-time water levels and street-level flood alerts across the Rio Grande Valley.",
-    images: ["/valleyflow-cover.jpg"],
+    images: ["/vf-icon.png"],
   },
 };
 
