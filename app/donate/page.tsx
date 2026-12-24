@@ -408,92 +408,32 @@ export default function Donate() {
           </Link>
         </div>
 
-        {/* 12-Column Responsive Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* LEFT 5 COLUMNS: Transparency & Hardware Breakdown */}
-          <div className="lg:col-span-5 space-y-6">
-            {/* Hardware Cost Breakdown Card */}
-            <div className={`border-2 overflow-hidden ${cardSurface}`}>
-              <div
-                className={`${headerBar} px-4 py-2.5 flex items-center justify-between gap-2`}
-              >
-                <span className="text-white text-xs font-black uppercase tracking-wider">
-                  Where Your Funding Goes
-                </span>
-                <span className="bg-[#FFE033] text-[#12151C] px-2 py-0.5 text-[10px] font-black uppercase">
-                  Open Hardware
-                </span>
-              </div>
-
-              <div className="p-5 space-y-4">
-                <p className={`text-sm leading-relaxed ${mutedText}`}>
-                  Our goal is to cover the Rio Grande Valley in real-time,
-                  open-source flood sensors. Commercial city sensors cost
-                  $1,000+ each—with ValleyFlow V2.1,{" "}
-                  <span
-                    className={`font-extrabold ${
-                      isDark ? "text-white" : "text-[#12151C]"
-                    }`}
-                  >
-                    it takes about $75 to build, waterproof, and deploy one
-                    complete sensor node.
-                  </span>
-                </p>
-
-                <ul className="space-y-2.5 text-xs">
-                  {[
-                    {
-                      tag: "MCU + RF",
-                      label: "XIAO ESP32-C3 + Wio-SX1262 915 MHz LoRa",
-                    },
-                    {
-                      tag: "SENSOR",
-                      label: "DFRobot A02YYUW Waterproof Ultrasonic Probe",
-                    },
-                    {
-                      tag: "POWER",
-                      label: "Samsung 25R 18650 Battery + Zero-Drain MOSFET",
-                    },
-                    {
-                      tag: "BUILD",
-                      label: "Custom KiCad PCB, IP67 Enclosure & Sealant",
-                    },
-                  ].map((row) => (
-                    <li
-                      key={row.tag}
-                      className={`flex items-center gap-3 p-2.5 border ${subtleSurface}`}
-                    >
-                      <span className="shrink-0 px-2 py-0.5 text-[10px] font-black uppercase bg-[#12151C] text-[#22DF79] border border-[#334155]">
-                        {row.tag}
-                      </span>
-                      <span className="font-bold leading-snug">{row.label}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-
-            {/* Public Inventory Ledger Callout */}
-            <Link
-              href="/inventory"
-              className="block bg-[#FFE033] text-[#12151C] border-2 border-[#12151C] shadow-[4px_5px_0px_#12151C] p-5 transition-transform hover:-translate-y-0.5"
-            >
-              <p className="text-[10px] font-black uppercase tracking-wider">
-                100% Public Parts Tracking
+        {/* 12-Column Responsive Grid:
+            Mobile order: 1) Inventory Callout -> 2) Donation Card -> 3) Where Your Funding Goes
+            Desktop (lg+): Left col = Funding Goes (row 1) + Inventory (row 2), Right col = Donation Card */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[auto_1fr] gap-6 items-start">
+          {/* 1ST ON MOBILE / LEFT BOTTOM ON DESKTOP: Public Inventory Ledger Callout */}
+          <Link
+            href="/inventory"
+            className="block lg:col-start-1 lg:col-end-6 lg:row-start-2 bg-[#FFE033] text-[#12151C] border-2 border-[#12151C] shadow-[4px_5px_0px_#12151C] p-5 transition-transform hover:-translate-y-0.5"
+          >
+            <p className="text-[10px] font-black uppercase tracking-wider">
+              100% Public Parts Tracking
+            </p>
+            <div className="mt-1 flex items-center justify-between gap-3">
+              <p className="text-base font-black uppercase leading-tight">
+                View Live Hardware Inventory
               </p>
-              <div className="mt-1 flex items-center justify-between gap-3">
-                <p className="text-base font-black uppercase leading-tight">
-                  View Live Hardware Inventory
-                </p>
-                <span className="w-8 h-8 bg-[#12151C] text-white flex items-center justify-center font-black shrink-0">
-                  →
-                </span>
-              </div>
-            </Link>
-          </div>
+              <span className="w-8 h-8 bg-[#12151C] text-white flex items-center justify-center font-black shrink-0">
+                →
+              </span>
+            </div>
+          </Link>
 
-          {/* RIGHT 7 COLUMNS: Main Donation Checkout Card */}
-          <div className={`lg:col-span-7 border-2 overflow-hidden ${cardSurface}`}>
+          {/* 2ND ON MOBILE / RIGHT 7 COLUMNS ON DESKTOP: Main Donation Checkout Card */}
+          <div
+            className={`lg:col-start-6 lg:col-end-13 lg:row-start-1 lg:row-end-3 border-2 overflow-hidden ${cardSurface}`}
+          >
             {/* Dark Header Bar */}
             <div
               className={`${headerBar} px-5 py-2.5 flex items-center justify-between gap-2`}
@@ -515,7 +455,9 @@ export default function Donate() {
                   </span>{" "}
                   Grid
                 </h1>
-                <p className={`text-sm md:text-base mt-2 leading-relaxed ${mutedText}`}>
+                <p
+                  className={`text-sm md:text-base mt-2 leading-relaxed ${mutedText}`}
+                >
                   Choose a preset tier or enter a custom amount below to help
                   deploy sealed, battery-powered flood monitors across
                   flood-prone neighborhoods.
@@ -525,7 +467,9 @@ export default function Donate() {
               {/* Contribution Impact Progress Bar */}
               <div className={`p-4 border-2 space-y-2 ${subtleSurface}`}>
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className={`font-bold uppercase tracking-wide ${mutedText}`}>
+                  <span
+                    className={`font-bold uppercase tracking-wide ${mutedText}`}
+                  >
                     Contribution Impact
                   </span>
                   <span className="font-black uppercase">{impactLabel}</span>
@@ -703,6 +647,69 @@ export default function Donate() {
                   community initiative
                 </p>
               </div>
+            </div>
+          </div>
+
+          {/* 3RD (BOTTOM) ON MOBILE / LEFT TOP ON DESKTOP: Hardware Cost Breakdown Card */}
+          <div
+            className={`lg:col-start-1 lg:col-end-6 lg:row-start-1 border-2 overflow-hidden ${cardSurface}`}
+          >
+            <div
+              className={`${headerBar} px-4 py-2.5 flex items-center justify-between gap-2`}
+            >
+              <span className="text-white text-xs font-black uppercase tracking-wider">
+                Where Your Funding Goes
+              </span>
+              <span className="bg-[#FFE033] text-[#12151C] px-2 py-0.5 text-[10px] font-black uppercase">
+                Open Hardware
+              </span>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <p className={`text-sm leading-relaxed ${mutedText}`}>
+                Our goal is to cover the Rio Grande Valley in real-time,
+                open-source flood sensors. Commercial city sensors cost
+                $1,000+ each—with ValleyFlow V2.1,{" "}
+                <span
+                  className={`font-extrabold ${
+                    isDark ? "text-white" : "text-[#12151C]"
+                  }`}
+                >
+                  it takes about $75 to build, waterproof, and deploy one
+                  complete sensor node.
+                </span>
+              </p>
+
+              <ul className="space-y-2.5 text-xs">
+                {[
+                  {
+                    tag: "MCU + RF",
+                    label: "XIAO ESP32-C3 + Wio-SX1262 915 MHz LoRa",
+                  },
+                  {
+                    tag: "SENSOR",
+                    label: "DFRobot A02YYUW Waterproof Ultrasonic Probe",
+                  },
+                  {
+                    tag: "POWER",
+                    label: "Samsung 25R 18650 Battery + Zero-Drain MOSFET",
+                  },
+                  {
+                    tag: "BUILD",
+                    label: "Custom KiCad PCB, IP67 Enclosure & Sealant",
+                  },
+                ].map((row) => (
+                  <li
+                    key={row.tag}
+                    className={`flex items-center gap-3 p-2.5 border ${subtleSurface}`}
+                  >
+                    <span className="shrink-0 px-2 py-0.5 text-[10px] font-black uppercase bg-[#12151C] text-[#22DF79] border border-[#334155]">
+                      {row.tag}
+                    </span>
+                    <span className="font-bold leading-snug">{row.label}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </div>
