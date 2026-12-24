@@ -409,28 +409,10 @@ export default function Donate() {
         </div>
 
         {/* 12-Column Responsive Grid:
-            Mobile order: 1) Inventory Callout -> 2) Donation Card -> 3) Where Your Funding Goes
+            Mobile order: 1) Donation Card -> 2) Inventory Callout -> 3) Where Your Funding Goes
             Desktop (lg+): Left col = Funding Goes (row 1) + Inventory (row 2), Right col = Donation Card */}
         <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[auto_1fr] gap-6 items-start">
-          {/* 1ST ON MOBILE / LEFT BOTTOM ON DESKTOP: Public Inventory Ledger Callout */}
-          <Link
-            href="/inventory"
-            className="block lg:col-start-1 lg:col-end-6 lg:row-start-2 bg-[#FFE033] text-[#12151C] border-2 border-[#12151C] shadow-[4px_5px_0px_#12151C] p-5 transition-transform hover:-translate-y-0.5"
-          >
-            <p className="text-[10px] font-black uppercase tracking-wider">
-              100% Public Parts Tracking
-            </p>
-            <div className="mt-1 flex items-center justify-between gap-3">
-              <p className="text-base font-black uppercase leading-tight">
-                View Live Hardware Inventory
-              </p>
-              <span className="w-8 h-8 bg-[#12151C] text-white flex items-center justify-center font-black shrink-0">
-                →
-              </span>
-            </div>
-          </Link>
-
-          {/* 2ND ON MOBILE / RIGHT 7 COLUMNS ON DESKTOP: Main Donation Checkout Card */}
+          {/* 1ST ON MOBILE / RIGHT 7 COLUMNS ON DESKTOP: Main Donation Checkout Card */}
           <div
             className={`lg:col-start-6 lg:col-end-13 lg:row-start-1 lg:row-end-3 border-2 overflow-hidden ${cardSurface}`}
           >
@@ -649,6 +631,24 @@ export default function Donate() {
               </div>
             </div>
           </div>
+
+          {/* 2ND ON MOBILE / LEFT BOTTOM ON DESKTOP: Public Inventory Ledger Callout */}
+          <Link
+            href="/inventory"
+            className="block lg:col-start-1 lg:col-end-6 lg:row-start-2 bg-[#FFE033] text-[#12151C] border-2 border-[#12151C] shadow-[4px_5px_0px_#12151C] p-5 transition-transform hover:-translate-y-0.5"
+          >
+            <p className="text-[10px] font-black uppercase tracking-wider">
+              100% Public Parts Tracking
+            </p>
+            <div className="mt-1 flex items-center justify-between gap-3">
+              <p className="text-base font-black uppercase leading-tight">
+                View Live Hardware Inventory
+              </p>
+              <span className="w-8 h-8 bg-[#12151C] text-white flex items-center justify-center font-black shrink-0">
+                →
+              </span>
+            </div>
+          </Link>
 
           {/* 3RD (BOTTOM) ON MOBILE / LEFT TOP ON DESKTOP: Hardware Cost Breakdown Card */}
           <div
